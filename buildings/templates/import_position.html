@@ -1,0 +1,471 @@
+{% load static tailwind_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>ANNO Amsterdam</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
+    {% tailwind_css %}
+    <style>
+        #map {
+            width: 100%;
+            height: 50vh;
+            margin-top: 5%;
+            margin-bottom: 1%;
+            margin-right: 2%;
+            position: relative;
+        }
+        .search-button {
+            display: block; /* Ensure it's a block element */
+            width: 100%; /* Take full width */
+            text-align: center; /* Center the text */
+        }
+
+    </style>
+</head>
+<body>
+    {% block content %}
+    {% include 'navbar.html' %}
+    <section class="px-10 mt-24">
+        <div class="container mx-auto px-4 py-8">
+            {% include 'import_status_bar.html' %}
+            <div class="bg-gray-100">
+                <div class="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+                    <div class="flex flex-wrap -mx-2">
+                        <div class="w-full px-2 mb-4 md:w-1/2 md:mb-0">
+                            <label for="zipCode" class="block text-sm font-medium text-gray-700">ZIP Code</label>
+                            <input type="text" id="zipCode" name="zipCode" class="mt-1 block w-full pl-2 pr-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"/>
+                        </div>
+                        <div class="w-full md:w-1/2 px-2">
+                            <label for="houseNumber" class="block text-sm font-medium text-gray-700">House Number</label>
+                            <input type="text" id="houseNumber" name="houseNumber" class="mt-1 block w-full pl-2 pr-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"/>
+                        </div>
+                        <div class="w-full px-2 text-center my-4">
+                            <span class="text-xl font-medium text-gray-700">OR</span>
+                        </div>
+                        <div class="w-full px-2 mb-4 md:mb-0">
+                            <label for="textualSearch" class="block text-sm font-medium text-gray-700">Textual Search</label>
+                            <input type="text" id="textualSearch" name="textualSearch" class="mt-1 block w-full pl-2 pr-3 py-2 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"/>
+                        </div>
+                        <div class="w-full px-2 mt-4 md:mt-6">
+                        <button id="searchButton" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded h-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 disabled:bg-stone-400 disabled:cursor-not-allowed">Search</button>
+                    </div>
+                    </div>
+                </div>
+                <div id="buildingInfo" style="display: none; max-width: 90%; margin: auto;">
+                    <table class="min-w-full divide-y divide-gray-200 mt-8">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Street</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">House Number</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">House Letter</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ZIP Code</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">City</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Function</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Area (m²)</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Original Year</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Geo Position</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Select</th>
+                            </tr>
+                        </thead>
+                       <tbody id="addressResults" class="bg-white divide-y divide-gray-200">
+    {% if request.session.table_results %}
+        {% for address in request.session.table_results %}
+            <tr>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.openbareRuimteNaam }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.huisnummer }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.huisletter|default:'-' }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.postcode }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.woonplaatsNaam }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.gebruiksdoelen|join:', '|default:'n/a' }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.oppervlakte|default:'n/a' }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.oorspronkelijkBouwjaar.0|default:'n/a' }}</td>
+                <td class="px-6 py-4 whitespace-nowrap">{{ address.adresseerbaarObjectGeometrie.punt.coordinates }}</td>
+                <td class="px-6 py-4 whitespace-nowrap"><input type="radio" name="selectedBuilding" value="{{ forloop.counter0 }}"></td>
+            </tr>
+        {% endfor %}
+    {% else %}
+        <tr><td colspan="10" class="px-6 py-4 text-center">No data available.</td></tr>
+    {% endif %}
+</tbody></table></div>
+            <div id="map"></div>
+        </div>
+            </div>
+    <div class="flex justify-between mt-8">
+                {% include "cancel-button.html" %}
+                {% include "next-button.html" %}
+            </div>
+    </section>
+    {% endblock %}
+        {% include '_toast_messages.html' %}
+    <script>
+
+let searchParams = {{ search_params|safe}};
+let selectedBuilding = {{ selected_building|safe}};
+
+let initialCenter = [4.897070, 52.377956];  // Default center coordinates
+let hasSelectedBuilding = selectedBuilding && selectedBuilding.coordinates;
+if (hasSelectedBuilding) {
+    // If there's a selected building, use its coordinates as the initial center
+    initialCenter = selectedBuilding.coordinates;
+}
+
+        // Initialize the map
+mapboxgl.accessToken = '{{ mapbox_access_token }}';
+var map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/pnuam/clq5cvgqm00he01plhkuv8kj0',
+    center: initialCenter, // Set the initial center coordinates
+    zoom: 15
+});
+
+// Add navigation controls to the map
+map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
+
+// If there's a selected building, add a marker to its location
+
+
+// Object to track existing markers by their coordinates to avoid duplicates
+var existingMarkers = {};
+
+var globalApiResponseData;  // This will store the API response data
+
+
+// Utility functions
+function clearMarkers() {
+    Object.values(existingMarkers).forEach(marker => marker.remove());
+    existingMarkers = {}; // Reset the existingMarkers object
+}
+
+// Function to focus on the map
+function scrollToMap() {
+    var mapElement = document.getElementById('map');
+    if (mapElement) {
+        // Get the position of the map relative to the top of the document
+        const mapTop = mapElement.getBoundingClientRect().top + window.pageYOffset;
+
+        // Smoothly scroll to the map position
+        window.scrollTo({ top: mapTop, behavior: 'smooth' });
+    }
+}
+
+function focusMapOn(coords) {
+    map.flyTo({
+        center: coords,
+        essential: true,
+        zoom: 18
+    });
+}
+
+function formatCoordinates(coords) {
+    return coords.map(coord => coord.toFixed(4)); // Round to 4 decimal places
+}
+
+function updateSearchButtonState() {
+    const zipCode = document.getElementById('zipCode').value.trim();
+    const houseNumber = document.getElementById('houseNumber').value.trim();
+    const textualSearch = document.getElementById('textualSearch').value.trim();
+    const searchButton = document.getElementById('searchButton');
+
+    searchButton.disabled = !(zipCode && houseNumber && !textualSearch) && !(!zipCode && !houseNumber && textualSearch);
+}
+
+// Event listeners
+document.getElementById('zipCode').addEventListener('input', updateSearchButtonState);
+document.getElementById('houseNumber').addEventListener('input', updateSearchButtonState);
+document.getElementById('textualSearch').addEventListener('input', updateSearchButtonState);
+document.getElementById('searchButton').addEventListener('click', searchBuildings);
+
+// Initial state check on page load
+updateSearchButtonState();
+
+// Main function to handle search and display results
+function searchBuildings() {
+    clearMarkers(); // Clear existing markers from the map
+
+    var zipCode = document.getElementById('zipCode').value;
+    var houseNumber = document.getElementById('houseNumber').value;
+    var textualSearch = document.getElementById('textualSearch').value;
+
+    var queryParams = new URLSearchParams();
+    if (textualSearch) {
+        queryParams.set('q', textualSearch);
+    } else {
+        if (zipCode) queryParams.set('postcode', zipCode);
+        if (houseNumber) queryParams.set('huisnummer', houseNumber);
+    }
+
+    var requestUrl = `/api/buildings/proxy/bag?${queryParams.toString()}`;
+
+    fetch(requestUrl)
+        .then(handleResponse)
+        .then(updateUI)
+        .catch(handleError);
+}
+
+// Helper functions for fetching and displaying data
+function handleResponse(response) {
+    if (response.ok) {
+        return response.json();
+    } else {
+        console.error(`Server responded with a status of ${response.status}`);
+        return response.text().then(text => {
+            throw new Error(`Server response: ${text}`);
+        });
+    }
+}
+
+function updateUI(data) {
+    globalApiResponseData = data;
+    const buildingInfo = document.getElementById('buildingInfo');
+    const tbody = document.getElementById('addressResults');
+    tbody.innerHTML = ''; // Clear previous results
+
+    if (data && data._embedded && data._embedded.adressen) {
+        data._embedded.adressen.forEach((address, index) => {
+            addTableRow(address, index);
+            addMapMarker(address, index);
+        });
+
+        setupBuildingSelection(data);
+        buildingInfo.style.display = 'block'; // Show the building information section
+    } else {
+        console.error('Unexpected API response structure:', data);
+        alert('Received unexpected data structure from API.');
+    }
+}
+
+function addTableRow(address, index) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = generateTableRowHTML(address, index);
+    document.getElementById('addressResults').appendChild(tr);
+}
+
+// Modify your existing addMapMarker function to pass the index to generatePopupContent
+function addMapMarker(address, index) {
+    const coords = address.adresseerbaarObjectGeometrie.punt.coordinates;
+    const coordsKey = coords.join(',');
+
+    if (!existingMarkers[coordsKey]) {
+        const marker = new mapboxgl.Marker({dragable:true})
+            .setLngLat(coords)
+            .addTo(map);
+
+        // Create a popup and set its content, now passing the index as well
+        const popup = new mapboxgl.Popup({ offset: 25 })
+            .setHTML(generatePopupContent(address, index));
+
+        // Attach the popup to the marker
+        marker.setPopup(popup);
+
+        existingMarkers[coordsKey] = marker;
+    }
+}
+
+function generatePopupContent(address, index, data) {
+    // Customize this content to include whatever details are relevant
+    const buildingDetails = `
+        <h3>${address.openbareRuimteNaam} ${address.huisnummer}${address.huisletter || ''}</h3>
+        <p><strong>Postcode:</strong> ${address.postcode}</p>
+        <p><strong>City:</strong> ${address.woonplaatsNaam}</p>
+        <p><strong>Usage:</strong> ${address.gebruiksdoelen?.join(', ') || 'n/a'}</p>
+        <p><strong>Area:</strong> ${address.oppervlakte || 'n/a'} m²</p>
+        <p><strong>Construction Year:</strong> ${address.oorspronkelijkBouwjaar?.[0] || 'n/a'}</p>
+        <button onclick="selectBuildingFromPopup(${index}, ${JSON.stringify(data)})" class="mt-2 p-2 bg-blue-500 text-white rounded">Select Building</button>
+    `;
+    return buildingDetails;
+}
+//
+function selectBuildingFromPopup(index) {
+    const radioButton = document.querySelector(`input[name="selectedBuilding"][value="${index}"]`);
+    if (radioButton) {
+        radioButton.checked = true;  // Check the corresponding radio button in the table
+
+        const selectedBuilding = globalApiResponseData._embedded.adressen[index];
+        const zipCode = document.getElementById('zipCode').value;
+        const houseNumber = document.getElementById('houseNumber').value;
+        const textualSearch = document.getElementById('textualSearch').value;
+
+        const buildingData = {
+             building: {
+                address: `${selectedBuilding.openbareRuimteNaam} ${selectedBuilding.huisnummer}${selectedBuilding.huisletter || ''}`,
+                postcode: selectedBuilding.postcode || 'n/a',
+                city: selectedBuilding.woonplaatsNaam || 'n/a',
+                constructionYear: selectedBuilding.oorspronkelijkBouwjaar?.[0] || 'n/a',
+                usage: selectedBuilding.gebruiksdoelen?.join(', ') || 'n/a',
+                area: selectedBuilding.oppervlakte || 'n/a', // Assuming 'oppervlakte' is the area in the API response
+                coordinates: selectedBuilding.adresseerbaarObjectGeometrie.punt.coordinates
+            },
+            searchParams: {
+                zipCode: zipCode,
+                houseNumber: houseNumber,
+                textualSearch: textualSearch
+            }
+        };
+
+        saveSelectedBuilding(buildingData);
+    }
+}
+
+    function saveSelectedBuilding(buildingData) {
+    // Define the URL to which you want to send the POST request
+    const postUrl = '/api/buildings/session/search';
+
+    // Extract the building and searchParams from the buildingData
+    const { building, searchParams } = buildingData;
+
+    // Construct the payload with the expected top-level keys
+    const payload = {
+        selected_building: building,  // Rename 'building' to 'selected_building'
+        search_params: searchParams,  // Rename 'searchParams' to 'search_params'
+    };
+    fetch(postUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),  // Assuming you're using Django's standard CSRF cookie
+        },
+        body: JSON.stringify(payload)  // Serialize the payload as JSON
+    })
+    .then(response => {
+        console.log("Received response: ", response);  // Log the entire response object
+        if (response.ok) {
+            return response.json();  // Only parse the JSON if the response was ok
+        } else {
+            throw new Error('Network response was not ok.');
+        }
+    })
+    .then(data => {
+        console.log("Parsed data: ", data);  // Log the parsed data
+        // Redirect to the next page
+        window.location.href = "/buildings/import/detail";
+    })
+    .catch(error => {
+        console.log("Data" + JSON.stringify(payload));
+        console.error('Error:', error);  // Log any error
+    });
+}
+
+
+
+var currentOpenPopup = null;  // Variable to keep track of the currently opened popup
+
+function setupBuildingSelection(data) {
+    document.querySelectorAll('input[name="selectedBuilding"]').forEach(radioButton => {
+        radioButton.addEventListener('click', function() {
+            // Close the currently opened popup, if any
+            if (currentOpenPopup) {
+                currentOpenPopup.remove();
+            }
+
+            const selectedBuilding = data._embedded.adressen[this.value];
+            if (selectedBuilding && selectedBuilding.adresseerbaarObjectGeometrie.punt) {
+                const coords = selectedBuilding.adresseerbaarObjectGeometrie.punt.coordinates;
+                const coordsKey = coords.join(',');
+
+                // Check if a marker exists at these coordinates
+                if (existingMarkers[coordsKey]) {
+                    const marker = existingMarkers[coordsKey];
+
+                    // Open the marker's popup
+                    marker.togglePopup();
+
+                    // Update currentOpenPopup to the new popup
+                    currentOpenPopup = marker.getPopup();
+
+                    // Focus on the map and scroll to the map position
+                    focusMapOn(coords);
+                    scrollToMap();
+                }
+            }
+        });
+    });
+}
+
+function generateTableRowHTML(address, index) {
+    return `
+        <td class="px-6 py-4 whitespace-nowrap">${address.openbareRuimteNaam}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.huisnummer}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.huisletter || '-'}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.postcode}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.woonplaatsNaam}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.gebruiksdoelen?.join(', ') || 'n/a'}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.oppervlakte || 'n/a'}</td>
+        <td class="px-6 py-4 whitespace-nowrap">${address.oorspronkelijkBouwjaar?.[0] || 'n/a'}</td>
+        <td class="px-6 py-4 whitespace-nowrap">[${formatCoordinates(address.adresseerbaarObjectGeometrie.punt?.coordinates)}]</td>
+        <td class="px-6 py-4 whitespace-nowrap"><input type="radio" name="selectedBuilding" value="${index}"></td>`;
+}
+
+function handleError(error) {
+    console.error('Error fetching data:', error);
+    alert('Failed to fetch data. Check the console for more details.');
+}
+
+// Helper function to get the CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+ // --- Event Listeners and Initialization ---
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if (searchParams) {
+            // Set search input values from session data
+            document.getElementById('zipCode').value = searchParams.zipCode || '';
+            document.getElementById('houseNumber').value = searchParams.houseNumber || '';
+            document.getElementById('textualSearch').value = searchParams.textualSearch || '';
+        }
+
+        updateSearchButtonState();
+
+        if (selectedBuilding && selectedBuilding.coordinates) {
+        // Center the map on the selected building's coordinates
+        focusMapOn(selectedBuilding.coordinates);
+
+        // Display the marker on the map for the selected building
+        const marker = new mapboxgl.Marker()
+            .setLngLat(selectedBuilding.coordinates)
+            .addTo(map);
+
+        // Create a popup and set its content
+        const popupContent = generatePopupContentForSelectedBuilding(selectedBuilding);
+        const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(popupContent);
+
+        // Attach the popup to the marker
+        marker.setPopup(popup);
+
+        // Optionally open the popup immediately
+        popup.addTo(map);
+    }
+    });
+
+function generatePopupContentForSelectedBuilding(building) {
+    // Customize this content to include whatever details are relevant
+    return `
+        <h3>${building.address || 'Unknown'}</h3>
+        <p><strong>Postcode:</strong> ${building.postcode || 'n/a'}</p>
+        <p><strong>City:</strong> ${building.city || 'n/a'}</p>
+        <p><strong>Usage:</strong> ${building.usage || 'n/a'}</p>
+        <p><strong>Area:</strong> ${building.area || 'n/a'} m²</p>
+        <p><strong>Construction Year:</strong> ${building.constructionYear || 'n/a'}</p>
+    `;
+}
+
+
+    </script>
+</body>
+</html>

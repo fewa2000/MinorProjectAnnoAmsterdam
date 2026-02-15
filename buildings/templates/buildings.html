@@ -1,0 +1,575 @@
+{% load static tailwind_tags %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>ANNO Amsterdam</title>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+        <script src='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js'></script>
+        <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css' rel='stylesheet' />
+        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+        <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/jquery.dataTables.css" />
+        <script type="module" src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.js"></script>
+        {% tailwind_css %}
+
+        <style>
+            {#.map-container {#}
+            {#    width: 100%; /* Full width */#}
+            {#    height: 50vh; /* Adjust height as needed */#}
+            {#    margin-bottom: 5%;#}
+            {##}
+            {#    /* Responsive adjustments */#}
+            {#    @media (max-width: 768px) {#}
+            {#        height: 40vh; /* Smaller height on smaller screens */#}
+            /*    }
+            }*/
+
+          .dataTables_filter {
+              margin-top: 1%;
+              margin-bottom: 0.2%;
+              margin-right: 1%;
+            font-size: 90%;
+          }
+
+          .dataTables_length {
+              margin-left: 0.6%;
+              margin-top: 1%;
+              font-size: 90%;
+              position: absolute;
+          }
+
+          .dataTables_length select{
+              background-position-x: 1.6rem;
+              background-position-y: center;
+              width: 50px;
+          }
+
+        </style>
+</head>
+<body>
+    {% block content %}
+        {% include 'navbar.html' %}
+        <section>
+  <div class="px-4 pt-24 md:pt-20 flex flex-wrap justify-between items-center">
+    <!-- Left section -->
+    <div class="px-3 flex flex-col sm:flex-row items-center justify-between">
+      <div class="flex items-center space-x-2 mb-1 sm:mb-0">
+        <span class="text-gray-400 text-sm" id="selected-rows">0 selected</span>
+        <select
+      id="building-filter"
+      class="bg-white border border-gray-300 text-gray-500 rounded-md px-2 py-1 text-sm shadow-sm hover:shadow-lg flex items-center"
+      type="button"
+    >
+      <option value="all">All</option>
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
+
+
+
+        <!-- Close button -->
+        <button onclick="filterBuildingsByStatus('all')">
+          <svg
+            class="w-[8px] h-[8px] text-gray-800 dark:text-white stroke-red-800"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 14 14"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1"
+              d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
+            />
+          </svg>
+        </button>
+
+        <!-- All dropdown menu button -->
+{#        <select#}
+{#          id="dropdownHoverButton2"#}
+{#          data-dropdown-toggle="dropdownHover"#}
+{#          data-dropdown-trigger="hover"#}
+{#          class="bg-white border border-gray-300 text-gray-500 rounded-l px-3 py-1 text-xs shadow-sm hover:shadow-lg flex items-center"#}
+{#          type="button"#}
+{#        >#}
+{#          <svg#}
+{#            class="w-[10px] h-[10px] mr-2 my-1 text-gray-800 dark:text-white fill-gray-600"#}
+{#            aria-hidden="true"#}
+{#            xmlns="http://www.w3.org/2000/svg"#}
+{#            viewBox="0 0 20 18"#}
+{#          >#}
+{#            <path#}
+{#              d="M18.85 1.1A1.99 1.99 0 0 0 17.063 0H2.937a2 2 0 0 0-1.566 3.242L6.99 9.868 7 14a1 1 0 0 0 .4.8l4 3A1 1 0 0 0 13 17l.01-7.134 5.66-6.676a1.99 1.99 0 0 0 .18-2.09Z"#}
+{#            />#}
+{#          </svg>#}
+{#          <option>All</option>#}
+{#          <option>Recent</option>#}
+{#        </select>#}
+
+{#        <div#}
+{#          class="flex items-center border border-gray-300 rounded-r px-2 py-1 bg-white shadow-sm"#}
+{#        >#}
+{#          <i class="fas fa-search text-gray-400"></i>#}
+{#          <input type="text" placeholder="Search" class="ml-2 text-xs p-0" />#}
+{#        </div>#}
+
+          <div class="flex space-x-4 py-3 px-6 items-center">
+    <button class="flex items-center space-x-2 text-xs" onclick="filterBuildingsByStatus('all')">
+      <span class="text-gray-500 font-semibold">All</span>
+      <div class="bg-gray-200 rounded-full px-2 py-1">
+        <span class="text-gray-400 font-medium">{{ buildings_count}}</span>
+      </div>
+    </button>
+    <button class="flex items-center space-x-2 text-xs" id="buildings-without-images">
+      <span class="text-gray-500 font-semibold">Missing Images</span>
+      <div class="bg-gray-200 rounded-full px-2 py-1">
+        <span class="text-gray-400 font-medium">{{buildings_without_images_count}}</span>
+      </div>
+    </button>
+      <button class="flex items-center space-x-2 text-xs" id="buildings-with-incomplete-timeline">
+      <span class="text-gray-500 font-semibold">Incomplete timeline</span>
+      <div class="bg-gray-200 rounded-full px-2 py-1">
+        <span class="text-gray-400 font-medium">{{ buildings_with_incomplete_timeline_count }}</span>
+      </div>
+    </button>
+  </div>
+      </div>
+    </div>
+    <a
+      class="bg-blue-950 text-white text-md px-1 md:px-4 py-1 rounded-md hover:bg-sky-900 focus:outline-none"
+      href="/buildings/import/position"
+    >
+      + New building
+    </a>
+  </div>
+
+  <!-- Buildings table -->
+  <div class="min-h-screen bg-gray-100">
+    <div data-te-datatable-init class="overflow-x-auto table-responsive">
+        <table id="buildings-data" data-te-fixed-header="true" class="">
+            <thead class="">
+                <tr class="">
+                    <th class="font-medium text-gray-600 text-sm" data-sort="false">
+                        <input onclick="checkAllBoxes()" type="checkbox" name="top-checkbox" class="mr-1"/>
+                        <button onclick="toggleActions()" class="ml-8" id="menu-button" aria-expanded="true" aria-haspopup="true">
+                            <svg class="w-4 h-4 stroke-sky-950 fill-none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 14">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M1 1h15M1 7h15M1 13h15"/>
+                            </svg>
+                        </button>
+                        {% include 'popUp.html' %}
+
+                    </th>
+                    <th class="font-medium text-gray-600 text-sm">ADDRESS</th>
+                    <th class="font-medium text-gray-600 text-sm">ANNO</th>
+                    <th class="font-medium text-gray-600 text-sm">STATUS</th>
+                    <th class="font-medium text-gray-600 text-sm">LAST UPDATE</th>
+                    <th class="font-medium text-gray-600 text-sm">PICTURES</th>
+                    <th class="font-medium text-gray-600 text-sm">TAGS</th>
+                    <th class="font-medium text-gray-600 text-sm">TYPE</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white mt-5">
+            {% for building in buildings %}
+            <tr id="row-{{ building.public_id }}" class="building-row" data-status="{% if building.active %}active{% else %}inactive{% endif %}" data-te-selectable="true">
+                <td>
+                    <span>
+                        <input id="checkbox-{{ building.public_id }}" onclick="checkABox('checkbox-{{ building.public_id }}')" type="checkbox" name="row-checkbox"/>
+                        <!-- Child row drop-down button -->
+                        <button id="dropdown-{{ building.public_id }}" onclick="toggleDetails('{{ building.public_id }}')" class=" py-2 stroke-sky-900 md:w-auto  md:border-0 md:hover:text-sky-600 md:p-0">
+                            <svg class="w-[10px] h-[10px] ms-3 stroke-sky-950 fill-none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 6">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
+                            </svg>
+                        </button>
+                        <button onclick="toggleActions()">
+                            <svg class="w-4 h-4 ml-2 mt-3 stroke-sky-950 fill-none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 14">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M1 1h15M1 7h15M1 13h15"/>
+                            </svg>
+                        </button>
+                        {% include 'popUp.html' %}
+                    </span>
+                </td>
+                <td class="px-4 sm:px-8">
+                    <span>
+                        <!-- Edit button -->
+                        <button class="my-2 mr-1.5">
+                            <a href="{% url 'edit_building_view' building_public_id=building.public_id %}">
+                                <svg class="w-4 h-4 fill-sky-950 stroke-sky-950" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                <path d="M5 5V.13a2.96 2.96 0 0 0-1.293.749L.879 3.707A2.96 2.96 0 0 0 .13 5H5Z"/>
+                                <path d="M6.737 11.061a2.961 2.961 0 0 1 .81-1.515l6.117-6.116A4.839 4.839 0 0 1 16 2.141V2a1.97 1.97 0 0 0-1.933-2H7v5a2 2 0 0 1-2 2H0v11a1.969 1.969 0 0 0 1.933 2h12.134A1.97 1.97 0 0 0 16 18v-3.093l-1.546 1.546c-.413.413-.94.695-1.513.81l-3.4.679a2.947 2.947 0 0 1-1.85-.227 2.96 2.96 0 0 1-1.635-3.257l.681-3.397Z"/>
+                                <path d="M8.961 16a.93.93 0 0 0 .189-.019l3.4-.679a.961.961 0 0 0 .49-.263l6.118-6.117a2.884 2.884 0 0 0-4.079-4.078l-6.117 6.117a.96.96 0 0 0-.263.491l-.679 3.4A.961.961 0 0 0 8.961 16Zm7.477-9.8a.958.958 0 0 1 .68-.281.961.961 0 0 1 .682 1.644l-.315.315-1.36-1.36.313-.318Zm-5.911 5.911 4.236-4.236 1.359 1.359-4.236 4.237-1.7.339.341-1.699Z"/>
+                                </svg>
+                            </a>
+                        </button>
+                        {{ building.address }}
+                    </span>
+                </td>
+                <td class="font-medium text-gray-500 text-sm px-10"> <p class="bg-gray-100 px-2 rounded-md">{{ building.construction_year }}</p></td>
+                <td class="font-medium text-sm px-8">
+                {% if building.active %}
+                    <p class="text-green-500 bg-green-100 px-2 py-0.5 rounded-md">Active</p>
+                {% else %}
+                    <p class="text-red-500 bg-red-100 px-2 py-0.5 rounded-md">Inactive</p>
+                {% endif %}
+                </td>
+                <td class="font-medium text-sky-950 text-sm px-8"> <p class="px-2">{{ building.updated_at }}</p></td>
+                <td class="px-12">
+                    <span class="bg-gray-100 text-gray-400 rounded-md font-medium text-sm px-2"><button>{{building.total_images_count}}</button></span>
+                </td>
+                <td class="font-medium text-gray-500 text-xs px-8">
+                <ul class="space-x-1 flex">
+                    {% for tag in building.tags %}
+                        <li class="text-gray-500 bg-gray-100 px-3 rounded-xl py-1">
+                            <button>{{ tag }}</button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </td>
+                <td class="font-medium text-sky-950 text-sm px-8">
+                    <p class="px-2">
+                        {{ building.type_of_use }}
+                    </p>
+
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+  </div>
+</section>
+
+    {% endblock %}
+</body>
+
+<script>
+    var buildings = JSON.parse('{{ buildings_json | safe | default_if_none:"[]" | escapejs}}');
+    var table;
+
+function image_html(image){
+    if (image !== 'undefined'){
+        // console.log(`<img src="${image}" class="rounded-t">`)
+        return (`<img src="${image}" class="rounded-t">`);
+    }
+
+}
+  function formatChildRow(building){
+      const public_id = building.pk;
+      const construction_year = building.fields.construction_year;
+      const address = building.fields.address;
+      const type_of_use = building.fields.type_of_use;
+      const tags = building.fields.tags;
+      const tagsCount = tags === null ? 0 : building.fields.tags.length;
+      const description = building.fields.description;
+      const timeline = building.fields.timeline;
+      const timelineCount = timeline.length;
+      const imageUrls = building.fields.image_urls;
+      const imageCount = imageUrls.length;
+      const audioguideCount = building.fields.audioguides.length;
+      let main_image;
+
+      var imagesSideScroll = ``;
+      imageUrls.forEach((image) => {
+          imagesSideScroll += image_html(image.url);
+          if(image.is_main){
+              main_image = image.url;
+          }
+      });
+
+        var childRowHtml = `<style>
+                .map-container {
+                width: 40%; /* Full width */
+                height: 60vh; /* Adjust height as needed */
+                margin-bottom: 5%;
+                border-radius: 3px;
+                padding: 10px;
+
+
+                /* Responsive adjustments */
+                @media (max-width: 768px) {
+                    height: 40vh; /* Smaller height on smaller screens */
+                }
+            }
+            </style>
+            <table class="border-separate border-spacing-2 w-full h-50 py-6 px-8">
+            <thead class="font-medium text-gray-600 text-sm hidden">
+                <th>Details</th>
+                <th>Timeline</th>
+                <th>Map</th>
+                <th>Information</th>
+
+            </thead>
+            <tbody>
+            <!-- Dropdown building details-->
+            <tr id="building-detail-${ public_id }" class="">
+                <td class="w-52 shadow rounded">
+                    ${image_html(main_image)}
+                    <div class="bg-white px-4 flex flex-col overflow-auto -mt-3 h-full">
+                    <h1 class="text-white text-md font-semibold mb-2 bg-red-800 rounded min-w-24 px-3"><span class=""> ANNO ${ construction_year } </span> </h1>
+                    <h2 class="text-md font-bold mb-2 text-sky-900">${ address }</h2>
+                    <div class="flex flex-wrap items-center">
+                      <span class="text-xs bg-gray-200 px-2 py-1 mb-2">
+                        ${ type_of_use }
+                      </span>
+                    </div>
+                    <div class="flex flex-wrap items-center mb-6">`;
+        if (tagsCount !== 0){
+            tags.forEach((tag) => {
+                childRowHtml += `<span class="text-xs bg-gray-200 px-2 py-1 mr-2 mb-2">
+                                  ${ tag }
+                                </span>`;
+            });
+        }
+
+
+        childRowHtml += `
+                    </div>
+                    <p class="mb-6 text-xs">
+                      ${ description }
+                    </p>
+                  </div>
+                </td>
+                <!-- Timeline  -->
+                <td class="rounded shadow w-52" ><div class="overflow-y-auto flex space-x-2">`
+
+                childRowHtml += imagesSideScroll;
+
+                childRowHtml +=    `</div><span class="text-gray-400 text-xs px-6 mt-2 mb-8 ml-3 flex items-center">
+                            <svg class="w-4 h-4 fill-gray-400 mr-2" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="gray" viewBox="0 0 20 20">
+                                <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
+                            </svg>
+                            Side scroll to see all images
+                    </span>
+                    <div class="bg-white px-4 flex flex-col">
+                        <h2 class="text-md font-bold text-sky-900">TIMELINE</h2>
+                      <div class="relative text-xs overflow-auto">
+                        <div class="absolute ml-3 mt-3 top-0 bottom-0 w-0.5 bg-custom-blue rounded-b-3xl rounded-t-3xl"></div>
+                        <div class="space-y-4 ml-8">`;
+        if (timelineCount !== 0){
+            timeline.forEach((event) => {
+            childRowHtml += `<div class="flex items-center mt-3">
+                              <div class="absolute left-0 w-2.5 h-2.5 bg-sky-900 rounded-full ml-2"></div>
+                              <div class="text-sky-900">${ event.year }</div>
+                              <div class="font-semibold ml-3">${ event.description }</div>
+                            </div>`;
+            });
+        }
+
+        else{
+            childRowHtml +=`<p class="mb-6 text-xs">No Timeline events available.</p>`
+        }
+
+            childRowHtml += `
+                        </div>
+                      </div>
+                    </div>
+                </td>
+                <!-- Map -->
+                <td id="map-${ public_id }" class="map-container"></td>
+                <!-- Information -->
+                <td class="items-center -mb-56 w-60 px-6 shadow">
+                    <h2 class="text-md font-bold text-sky-900">INFORMATION</h2>
+                    <div class="space-y-4 text-xs items-center">
+                      <div class="flex items-center">
+                        <button><span class="bg-gray-100 text-gray-600 rounded-md font-medium px-2">${ imageCount }</span> pictures uploaded</button>
+                      </div>
+                      <div class="flex items-center">
+                        <button><span class="bg-gray-100 text-gray-600 rounded-md font-medium px-2">${ timelineCount }</span> timeline entries</button>
+                      </div>
+                      <div class="flex items-center">
+                        <button><span class="bg-gray-100 text-gray-600 rounded-md font-medium px-2">${ tagsCount }</span> tags added</button>
+                      </div>
+                    <div class="flex items-center">
+                        <button><span class="bg-gray-100 text-gray-600 rounded-md font-medium px-2">${ audioguideCount }</span> audio-guides added</button>
+                      </div>
+                    </div>
+                </td>
+            </tr></tbody></table>`;
+        return (childRowHtml);
+  }
+
+  function buildMap(building){
+      // Extracts and parses floating-point numbers from building.fields.location
+      var coordinates = (building.fields.location.match(/-?\d+\.\d+/g).map((str) => parseFloat(str)));
+
+      mapboxgl.accessToken = '{{ mapbox_access_token }}';
+        var map = new mapboxgl.Map({
+            container: 'map-' + building.pk,  // Unique ID for each map
+            style: 'mapbox://styles/pnuam/clq5cvgqm00he01plhkuv8kj0',
+            center: [coordinates[0], coordinates[1]],  // Dynamic center from building's location
+            zoom: 15,
+            attributionControl: false
+        });
+
+    // Create a new marker and set its position to the building's location
+    new mapboxgl.Marker()
+        .setLngLat([coordinates[0], coordinates[1]])
+        .addTo(map);
+  }
+
+  function toggleDetails(buildingId) {
+    const rowID = 'row-' + buildingId;
+      let buildingRow = table.row('#' + rowID);
+      buildings.forEach((building) => {
+          if (building.pk === buildingId){
+              console.log(building.fields);
+              const childRow = formatChildRow(building);
+
+              if (buildingRow.child.isShown()){
+                  buildingRow.child.hide();
+                  document.getElementById(rowID).style.backgroundColor = 'white';
+              }
+              else{
+                  buildingRow.child(childRow).show();
+                  buildMap(building);
+                  document.getElementById(rowID).style.backgroundColor = '#C5D9E0';
+
+              }
+          }
+          else{
+              // if another row is open it should be hidden
+              const otherRowID = 'row-' + building.pk;
+              let otherRow = table.row('#' + otherRowID);
+              if (otherRow.child.isShown()){
+                  otherRow.child.hide();
+                  document.getElementById(otherRowID).style.backgroundColor = 'white';
+              }
+          }
+      });
+  }
+
+  function toggleActions(){
+      let element = document.getElementById('building-actions');
+      console.log('element: ' + element)
+    if (element) {
+      if (element.classList.contains('hidden')) {
+        element.classList.remove('hidden');
+      } else {
+        element.classList.add('hidden', 'hidden');
+      }
+    }
+  }
+
+  function deleteBuildingPopUp() {
+    let element = document.getElementById('delete-building');
+    if (element) {
+      if (element.classList.contains('hidden')) {
+        element.classList.remove('hidden');
+      } else {
+        element.classList.add('hidden', 'hidden');
+      }
+    }
+  }
+
+  function closePopUp(popUpId){
+    let element = document.getElementById(popUpId);
+    if (popUpId === 'building-actions'){
+        element.classList.add('hidden');
+        document.getElementById('delete-building').classList.add('hidden')
+    }
+    else{
+        element.classList.add('hidden');
+    }
+
+  }
+
+  function filterBuildingsByStatus(status) {
+      const buildingRows = document.querySelectorAll('.building-row');
+
+      buildingRows.forEach((row) => {
+        const isActive = row.dataset.status === status || status === 'all';
+        row.style.display = isActive ? '' : 'none';
+      });
+
+      const buildingFilter = document.getElementById('building-filter');
+      buildingFilter.value = status;
+
+      // Redraw the DataTable to adjust to the filtered rows
+      $('#buildings-data').DataTable().draw();
+  }
+
+  var boxesChecked = 0;
+  function checkAllBoxes(){
+      const topCheckBox = document.querySelector("input[type=checkbox][name=top-checkbox]");
+      const checkBoxes = document.querySelectorAll("input[type=checkbox][name=row-checkbox]");
+
+          if (topCheckBox.checked) {
+              checkBoxes.forEach((checkbox) => {
+                  checkbox.checked = true;
+
+                  // Get table row
+                  const tableRow = checkbox.closest('tr');
+
+                 // Change the background color of the selected row
+                 tableRow.style.backgroundColor = '#C5D9E0';
+
+                  boxesChecked = checkBoxes.length;
+
+                  // updates number of checked boxes
+                  document.getElementById("selected-rows").textContent = boxesChecked + " selected";
+              });
+          } else {
+              checkBoxes.forEach((checkBox) => {
+                  checkBox.checked = false;
+
+                  // Get table row
+                  const tableRow = checkBox.closest('tr');
+
+                 // Change the background color back to white
+                 tableRow.style.backgroundColor = 'white';
+
+                  boxesChecked = 0;
+
+                  // updates number of checked boxes
+                  document.getElementById("selected-rows").textContent = boxesChecked + " selected";
+              });
+          }
+  }
+
+  function checkABox(checkboxID) {
+      const checkBox = document.getElementById(checkboxID);
+
+      // Get table row
+      const tableRow = checkBox.closest('tr');
+
+      if (checkBox.checked){
+          boxesChecked += 1;
+
+          // Change the background color of the selected row
+          tableRow.style.backgroundColor = '#C5D9E0';
+      }
+      else {
+          boxesChecked -= 1;
+
+          // Change the background color back to white
+          tableRow.style.backgroundColor = 'white';
+      }
+
+      // updates number of checked boxes
+    document.getElementById("selected-rows").textContent = boxesChecked + " selected";
+  }
+
+  //import 'js-ordered-dict'
+  $(document).ready( function () {
+      table = $('#buildings-data').DataTable({
+        responsive: true,
+          "columnDefs": [
+            { "orderable": false, "targets": 0 }
+        ]
+    });
+
+    // Event listener for the filter dropdown
+    const buildingFilter = document.getElementById('building-filter');
+    buildingFilter.addEventListener('change', (event) => {
+      const selectedStatus = event.target.value;
+      filterBuildingsByStatus(selectedStatus);
+    });
+
+    // Initial filtering (optional)
+    filterBuildingsByStatus('all');
+  });
+</script>
+
+
+</html>
